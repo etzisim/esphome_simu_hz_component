@@ -1,0 +1,29 @@
+external_components:
+  - source:
+      type: local
+      path: custom_components
+    components: [simu_hz]
+
+esphome:
+  includes:
+    - custom_components/simu_hz/simu_hz_cover.h
+
+remote_transmitter:
+  id: rf_tx
+  pin: GPIO4          # an deinen verifizierten GDO0/TX-Pin anpassen
+  carrier_duty_percent: 100%
+
+cover:
+  - platform: simu_hz
+    id: rollladen_1
+    name: "Rollladen 1"
+    transmitter_id: rf_tx
+    address: 0x123456   # eigene 24-Bit-Adresse waehlen
+    rolling_code: 1
+    repeat: 4
+
+api:
+  services:
+    - service: pair_simu_rollladen_1
+      then:
+        - lambda: 'id(rollladen_1).pair_motor();'
