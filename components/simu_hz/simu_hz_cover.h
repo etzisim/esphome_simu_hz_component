@@ -1,9 +1,11 @@
 #pragma once
 
-#include "esphome.h"
+#include "esphome/core/component.h"
+#include "esphome/core/helpers.h"
+#include "esphome/core/preferences.h"
 #include "esphome/components/cover/cover.h"
 #include "esphome/components/remote_transmitter/remote_transmitter.h"
-#include <Preferences.h>
+#include <cstdio>
 #include <vector>
 
 namespace esphome {
@@ -29,17 +31,20 @@ class SimuHzCover : public cover::Cover, public Component {
   void set_repeat(int repeat) { repeat_ = repeat; }
 
   void setup() override {
-    prefs_.begin("simu_hz", false);
-    char key[16];
-    snprintf(key, sizeof(key), "rc_%06X", address_);
-    rolling_code_ = prefs_.getUShort(key, initial_code_);
-    if (rolling_code_ == 0) rolling_code_ = 1;
+    char key[24];
+    snprintf(key, sizeof(key), "simu_hz_%06X", address_);
+    pref_ = global_preferences->make_preference<uint16_t>(fnv1_hash(key));
+
+    uint16_t loaded = initial_code_;
+    if (pref_.load(&loaded) && loaded > 0) {
+      rolling_code_ = loaded;
+    } else {
+      rolling_code_ = (initial_code_ == 0) ? 1 : initial_code_;
+    }
   }
 
-  // Pairing / Programmiermodus am Motor ausloesen (entspricht PROG-Taste)
-  void pair_motor() {
-    send_command(CMD_PROG, repeat_);
-  }
+  // Pairing / Programmiermodus am Motor auslösen (entspricht PROG-Taste)
+  void pair_motor() { send_command(CMD_PROG, repeat_); }
 
   void send_custom_command(uint8_t cmd, int repeats = -1) {
     send_command(cmd, repeats < 0 ? repeat_ : repeats);
@@ -75,20 +80,16 @@ class SimuHzCover : public cover::Cover, public Component {
 
  private:
   remote_transmitter::RemoteTransmitterComponent *tx_{nullptr};
-  Preferences prefs_;
+  ESPPreferenceObject pref_;
   uint32_t address_{0};
   uint16_t initial_code_{1};
   uint16_t rolling_code_{1};
   int repeat_{4};
 
-  void save_rolling_code_() {
-    char key[16];
-    snprintf(key, sizeof(key), "rc_%06X", address_);
-    prefs_.putUShort(key, rolling_code_);
-  }
+  void save_rolling_code_() { pref_.save(&rolling_code_); }
 
   void build_frame_(uint8_t cmd, uint16_t code, uint8_t frame[7]) {
-    frame[0] = 0xA0 | (cmd & 0x0F);          // Encryption key nibble + command
+    frame[0] = 0xA0 | (cmd & 0x0F);  // Encryption key nibble + command
     frame[1] = (code >> 8) & 0xFF;
     frame[2] = code & 0xFF;
     frame[3] = (address_ >> 16) & 0xFF;
@@ -148,7 +149,7 @@ class SimuHzCover : public cover::Cover, public Component {
 
     auto call = tx_->transmit();
     auto *data = call.get_data();
-    data->set_carrier_frequency(0);  // CC1101 erzeugt den 433,42-MHz-Traeger selbst
+    data->set_carrier_frequency(0);  // CC1101 erzeugt den 433,42-MHz-Träger selbst
     for (int r = 0; r < repeats; r++) {
       for (int32_t p : pulses) {
         data->item(p > 0 ? p : 0, p < 0 ? -p : 0);
@@ -156,7 +157,7 @@ class SimuHzCover : public cover::Cover, public Component {
     }
     call.perform();
 
-    // Rolling Code nach erfolgreichem Senden hochzaehlen und in NVS sichern
+    // Rolling Code nach erfolgreichem Senden hochzählen und in NVS sichern
     rolling_code_++;
     save_rolling_code_();
   }
