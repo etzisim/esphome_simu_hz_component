@@ -1,0 +1,1 @@
+# esphome_simu_hz_component
