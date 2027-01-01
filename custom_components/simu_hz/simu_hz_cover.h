@@ -12,10 +12,12 @@ namespace esphome {
 namespace simu_hz {
 
 // Standard-RTS/Hz-Timings in Mikrosekunden (bei Bedarf feintunen)
-static constexpr uint32_t SYMBOL_US = 604;      // halbe Bitperiode (Manchester)
-static constexpr uint32_t HW_SYNC_US = 2416;    // ~4x Symbol
-static constexpr uint32_t SW_GAP_HIGH = 4550;
-static constexpr uint32_t SW_GAP_LOW = 6415;
+static constexpr uint32_t SYMBOL_US      = 655;   // gemessen: ~610-640 / ~1250-1310 µs
+static constexpr uint32_t HW_SYNC_HIGH   = 2480;
+static constexpr uint32_t HW_SYNC_LOW    = 2615;
+static constexpr uint32_t SW_GAP_HIGH    = 4815;
+static constexpr uint32_t SW_GAP_LOW     = 1310;
+
 
 // Typische Kommandos (4-Bit Nibble)
 static constexpr uint8_t CMD_MY_STOP = 0x1;
