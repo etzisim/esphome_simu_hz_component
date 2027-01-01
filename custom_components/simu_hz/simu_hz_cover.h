@@ -5,19 +5,19 @@
 #include "esphome/core/preferences.h"
 #include "esphome/components/cover/cover.h"
 #include "esphome/components/remote_transmitter/remote_transmitter.h"
+#include <cinttypes>
 #include <cstdio>
 #include <vector>
 
 namespace esphome {
 namespace simu_hz {
 
-// Standard-RTS/Hz-Timings in Mikrosekunden (bei Bedarf feintunen)
-static constexpr uint32_t SYMBOL_US      = 655;   // gemessen: ~610-640 / ~1250-1310 µs
+// Gemessene SIMU-Hz / Somfy-RTS-Timings in Mikrosekunden
+static constexpr uint32_t SYMBOL_US      = 655;   // ~610-640 / ~1250-1310 µs
 static constexpr uint32_t HW_SYNC_HIGH   = 2480;
 static constexpr uint32_t HW_SYNC_LOW    = 2615;
 static constexpr uint32_t SW_GAP_HIGH    = 4815;
 static constexpr uint32_t SW_GAP_LOW     = 1310;
-
 
 // Typische Kommandos (4-Bit Nibble)
 static constexpr uint8_t CMD_MY_STOP = 0x1;
@@ -28,13 +28,13 @@ static constexpr uint8_t CMD_PROG    = 0xA;
 class SimuHzCover : public cover::Cover, public Component {
  public:
   void set_transmitter(remote_transmitter::RemoteTransmitterComponent *tx) { tx_ = tx; }
-  void set_address(uint32_t addr) { address_ = addr & 0x00FFFFFF; }
+  void set_address(uint32_t addr) { address_ = addr & 0x00FFFFFFU; }
   void set_rolling_code(uint16_t code) { initial_code_ = code; }
   void set_repeat(int repeat) { repeat_ = repeat; }
 
   void setup() override {
     char key[24];
-    snprintf(key, sizeof(key), "simu_hz_%06X", address_);
+    snprintf(key, sizeof(key), "simu_hz_%06" PRIX32, address_ & 0x00FFFFFFU);
     pref_ = global_preferences->make_preference<uint16_t>(fnv1_hash(key));
 
     uint16_t loaded = initial_code_;
@@ -129,12 +129,12 @@ class SimuHzCover : public cover::Cover, public Component {
     build_frame_(cmd, rolling_code_, frame);
 
     std::vector<int32_t> pulses;
-    pulses.reserve(400);
+    pulses.reserve(450);
 
-    // Hardware-Sync (2 kurze Frames)
-    for (int i = 0; i < 2; i++) {
-      pulses.push_back(static_cast<int32_t>(HW_SYNC_US));
-      pulses.push_back(-static_cast<int32_t>(HW_SYNC_US));
+    // Hardware-Sync (7 kurze Frames wie im Capture)
+    for (int i = 0; i < 7; i++) {
+      pulses.push_back(static_cast<int32_t>(HW_SYNC_HIGH));
+      pulses.push_back(-static_cast<int32_t>(HW_SYNC_LOW));
     }
     // Software-Sync
     pulses.push_back(static_cast<int32_t>(SW_GAP_HIGH));
